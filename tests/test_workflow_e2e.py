@@ -39,6 +39,7 @@ EXPECTED_SKILLS = {
     "novel-beat",
     "novel-draft",
     "novel-check",
+    "novel-review",
     "novel-finalize",
     "novel-query",
     "novel-pack",
@@ -206,7 +207,10 @@ def test_cli_wrapper_handles_spaces_and_flag_order(tmp_path: Path) -> None:
     st = json.loads(proc_st.stdout)
     assert st["title"] == "空格路径测试"
     assert st["workflow"]["mode"] == "auto"
+    assert st["review"]["enabled"] is True
+    assert st["review"]["mode"] == "single"
     assert st["next_chapter"] == 1
+    assert (book_dir / ".novel" / "reviews").is_dir()
     assert "top-secret-never-print" not in proc_st.stdout
 
 
@@ -262,3 +266,15 @@ def test_plugin_manifest_and_skills_valid() -> None:
         assert meta.get("name") == name
         assert isinstance(meta.get("description"), str) and len(meta["description"]) > 20
         assert body.strip()
+
+    # Read-only reviewer subagent definition
+    reviewer_md = PLUGIN_DIR / "agents" / "novel-reviewer.md"
+    assert reviewer_md.is_file()
+    r_meta, r_body = read_markdown(reviewer_md)
+    assert r_meta.get("name") == "novel-reviewer"
+    assert r_meta.get("subagent") is True
+    assert r_meta.get("mainAgent") is False
+    tools = set(r_meta.get("tools") or [])
+    assert "read_file" in tools
+    assert not (tools & {"write_file", "edit_file", "write_to_file", "replace_file_content", "run_command"})
+    assert r_body.strip()

@@ -24,6 +24,12 @@ DEFAULT_BOOK_CONFIG: dict[str, Any] = {
         "auto_update_codex": True,
         "auto_export_on_complete": True,
     },
+    "review": {
+        "enabled": True,
+        "mode": "single",  # single（1 个独立审稿子代理）| panel（3 个并行：设定/编辑/读者）
+        "max_rounds": 1,
+        "save_report": True,
+    },
     "chapter_defaults": {
         "min_words": 2500,
         "max_words": 5000,

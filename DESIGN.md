@@ -495,3 +495,17 @@ novel-forge doctor                      # 环境体检：Python/Git/FTS5/Embeddi
   - `finalize --auto` 在 `workflow.mode: semi` 书籍上被拒绝（确保不会跳过逐章审阅）；
   - 覆盖既有已定稿章节仍需显式 `--confirm-overwrite`（防误覆盖）；
   - `chapters/` 中存在**未提交的本地手改**时，无论 `auto` 还是 `semi` 均拒绝覆盖。
+
+---
+
+## 16. 变更记录：v0.3.0 单执笔 + 独立只读审稿子代理
+
+- **明确人机/代理分工（单执笔，独立审稿）**：
+  - 所有正文起草与修订始终由同一个主 AI 完成，避免多代理并行写连续章节导致的文风割裂与设定冲突。
+  - 新增自定义只读子代理 `agents/novel-reviewer.md`（`subagent: true`、`mainAgent: false`、`model: inherit`，工具白名单仅含 `read_file` 与 `send_message`，绝不修改任何文件）。
+  - 新增 `/novel-review` Skill，并在 `/novel-auto`、`/novel-draft` 与 `rules/AGENTS.md` 中串联到 `novel-check` 之后、`finalize`/人工审阅之前。
+- **`book.yaml` 新增 `review` 配置段**：
+  - `enabled: true`（默认开启，可设为 `false` 关闭）；
+  - `mode: "single"`（默认，1 个独立子代理覆盖 `lore`/`editor`/`reader` 三维度）或 `"panel"`（3 个并行子代理各司其职）；
+  - `max_rounds: 1`（每章最多审稿轮次，防止死循环）；
+  - `save_report: true`（审稿报告保存到 `.novel/reviews/chXXX.md`，已被 `.novel/` 忽略）。

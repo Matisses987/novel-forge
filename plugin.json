@@ -1,8 +1,8 @@
 {
   "name": "novel-forge",
   "displayName": "Novel Forge",
-  "description": "Local-first Antigravity plugin for full-auto (whole book) or semi-auto (per-chapter review) AI novel writing with Codex memory, hybrid FTS5 + vector RAG, pacing control, deterministic checks, and Git-backed chapters.",
-  "version": "0.2.0",
+  "description": "Local-first Antigravity plugin for full-auto (whole book) or semi-auto (per-chapter review) AI novel writing: single primary writer for consistent voice, independent read-only reviewer subagent, Codex + hybrid RAG memory, pacing control, and Git-backed chapters.",
+  "version": "0.3.0",
   "author": "Matisses987",
   "homepage": "https://github.com/Matisses987/novel-forge",
   "repository": "https://github.com/Matisses987/novel-forge",

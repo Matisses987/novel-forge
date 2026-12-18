@@ -98,12 +98,14 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
 
     wf = dict(cfg.get("workflow") or {})
     wf["mode"] = get_workflow_mode(cfg)
+    rev = dict(cfg.get("review") or {})
     next_ch = get_next_chapter_num(root)
     res = {
         "book_root": str(root),
         "title": cfg.get("title"),
         "profile": cfg.get("profile"),
         "workflow": wf,
+        "review": rev,
         "next_chapter": next_ch,
         "final_chapters": len(finals),
         "final_words": sum(c["word_count"] for c in finals),
@@ -117,7 +119,7 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         "warnings": warnings,
     }
     lines = [
-        f"书籍：{res['title']} ({res['profile']}｜mode={wf['mode']})",
+        f"书籍：{res['title']} ({res['profile']}｜mode={wf['mode']}｜review={'on:' + str(rev.get('mode', 'single')) if rev.get('enabled', True) else 'off'})",
         f"- 目录：{root}",
         f"- 定稿：{res['final_chapters']} 章（{res['final_words']:,} 字，下一章 ch{next_ch:03d}）｜草稿：{res['draft_chapters']} 章｜节拍：{res['beats']} 份｜Codex：{res['codex_entries']} 条",
         f"- 索引：{idx['total_chunks']} chunks / {idx['total_vectors']} 向量 / 待更新 {idx['stale_files']} 个文件",

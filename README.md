@@ -17,6 +17,10 @@
 - **双模式创作（`/novel-auto`）**：
   - **`auto`（全自动，默认）**：人提供需求或梗概后，AI 自主完成**整本书**的策划与创作（总纲、跨卷续纲、初始 Codex、逐章节拍与 `pacing` 节奏曲线、起草、硬校验自改、摘要/设定沉淀、定稿与 Git 提交、完成后自动导出）。
   - **`semi`（半自动）**：同样跳过所有细碎确认，但**每完成一章（写入 `drafts/chXXX.md` 并自检修订完毕）停下来由你审阅**；提出修改意见后由 AI 改完再看，你同意后定稿提交 Git 并自动继续下一章。引擎层在 `semi` 模式下禁止 `--auto` 定稿，保证不会跳过审阅。
+- **单执笔 + 独立子代理审稿（`novel-reviewer`）**：所有正文起草与修订始终由同一个主 AI 完成（保证全书文风、语气与人物口癖统一）；每章初稿通过硬校验后，派发**全新只读子代理 `novel-reviewer`** 在独立上下文中挑刺（检查设定/吃书、POV 越界、节奏结构与 AI 味，不修改任何文件），再由主 AI 吸收有效意见修订并保存报告至 `.novel/reviews/chXXX.md`。支持在 `book.yaml` 中配置：
+  - `review.mode: "single"`（默认）：1 个独立子代理覆盖三项检查，省额度；
+  - `review.mode: "panel"`：并行派 3 个子代理（设定校对 / 节奏编辑 / 读者文风）各自审稿；
+  - `review.enabled: false`：随时关闭审稿子代理。
 - **文件即数据库（零黑盒）**：每本书都是独立文件夹，所有大纲、设定、节拍、草稿、定稿均为可读 Markdown/YAML，自动初始化 Git 并忽略 `.novel/` 索引。
 - **Git 快照兜底 + 防误覆盖**：每章定稿自动打一个最小范围 Git 提交（随时可回滚）；若检测到 `chapters/` 中存在**未提交的本地手改**，两种模式下都会主动拦截防丢稿。支持随时在 `book.yaml` 中切换 `workflow.mode`（`auto` ↔ `semi`）。
 - **四层上下文召回与混合检索**：
@@ -99,6 +103,7 @@ NOVEL_EMBED_API_KEY=your_gemini_api_key_here
 | `/novel-beat` | 规划单章节拍与 `pacing` 档位（直接就绪，不阻塞） |
 | `/novel-draft` | 四层上下文召回（含近 3 章节奏参考），起草或局部改写到 `drafts/` |
 | `/novel-check` | 运行程序化硬校验；对草稿中的 `error`/明显 `warn` 自动修订（最多 `max_self_revisions` 轮） |
+| `/novel-review` | 派发只读 `novel-reviewer` 子代理（`single` 单审或 `panel` 三路并行）审稿并由主 AI 修订 |
 | `/novel-finalize` | 写入 `chapters/`、生成摘要、更新 Codex、建索引并提交 Git 快照（`auto` 用 `--auto`，`semi` 经审阅同意后用 `--confirm`） |
 | `/novel-query` | 跨书混合检索（精确 Codex + FTS5 + 向量 RAG） |
 | `/novel-pack` | 生成不含任何 Key 的单文件上下文包，方便粘贴/上传至 Gemini 网页聊天 |
