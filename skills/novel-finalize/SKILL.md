@@ -1,40 +1,32 @@
 ---
 name: novel-finalize
 description: >-
-  Promotes an approved draft to chapters/chXXX.md with explicit author
-  confirmation, writes a chapter summary, proposes Codex and timeline updates
-  for approval, refreshes the hybrid index and DASHBOARD.md, and commits a
-  minimal-scope Git snapshot. Use only when the user asks to finalize a chapter.
+  Promotes a draft to chapters/chXXX.md, writes a chapter summary, updates
+  Codex and timeline, refreshes the hybrid index and DASHBOARD.md, and commits
+  a minimal-scope Git snapshot. Runs directly in auto mode (--auto), or after
+  the user approves the completed chapter draft in semi mode (--confirm).
 ---
 
 # Novel Finalize
 
-## Two-Gate Confirmation Rule
-
-Never run `novel-forge finalize --confirm` or mutate `codex/` until the user explicitly confirms in this turn.
-
 ## Steps
 
-1. Inspect `drafts/chXXX.md` and check whether `chapters/chXXX.md` already exists. If the draft has not been checked yet, run:
-   ```bash
-   "<plugin_dir>/bin/novel-forge" check <chapter> --source draft --book "<book_dir>" --json
-   ```
-   and surface any `error` items before continuing.
-2. Read `drafts/chXXX.md` (plus relevant Codex cards) and prepare **in chat (do not write yet)**:
-   - A concise **chapter summary** for `summaries/chXXX.md` (key events, POVs, timeline anchors, unresolved threads, ending state).
-   - A bulleted list of **proposed Codex / timeline updates** (new characters/locations/rules, `arc_stage` shifts, relationship changes, new rows for `codex/timeline.md`), or state "无新增设定变动".
-   - Whether `chapters/chXXX.md` is being created fresh or **overwritten** (warn explicitly if overwriting!).
-3. Ask the user to confirm:
-   - Gate 1: Promote `drafts/chXXX.md` to `chapters/chXXX.md` (and commit a Git snapshot).
-   - Gate 2: Approve/edit the summary and which proposed Codex/timeline updates to apply.
-4. Only **after** the user confirms:
-   - Write `summaries/chXXX.md` (with frontmatter `chapter`, `volume`, `title`, `povs`, `timelines`).
-   - Apply **only** the approved Codex / `codex/timeline.md` edits.
-   - Run [bin/novel-forge](../../bin/novel-forge):
+1. Read `book.yaml` for `workflow.mode` (`auto` or `semi`) and `workflow.auto_update_codex` (default `true`).
+2. Ensure `drafts/chXXX.md` has no `error` items via `check` (fix any error first).
+3. **Mode check**:
+   - **`semi` (半自动)**: Do **not** finalize until the user has reviewed `drafts/chXXX.md` and explicitly approved it (if not yet approved, present the draft summary and link to `drafts/chXXX.md` and wait). Once approved, proceed using `--confirm`.
+   - **`auto` (全自动)**: Proceed directly using `--auto`.
+4. Read `drafts/chXXX.md`, write `summaries/chXXX.md` (frontmatter: `chapter`, `volume`, `title`, `povs`, `timelines`, `pacing`; body: key events, ending state, unresolved threads, arc shifts), and—if `workflow.auto_update_codex` is true—apply any needed `codex/` and `codex/timeline.md` updates directly.
+5. Run [bin/novel-forge](../../bin/novel-forge):
+   - **`auto` mode**:
+     ```bash
+     "<plugin_dir>/bin/novel-forge" finalize <chapter> --auto [--confirm-overwrite] [--include-codex] --book "<book_dir>" --json
+     ```
+   - **`semi` mode** (after user approval):
      ```bash
      "<plugin_dir>/bin/novel-forge" finalize <chapter> --confirm [--confirm-overwrite] [--include-codex] --book "<book_dir>" --json
      ```
-     - Add `--confirm-overwrite` **only** if replacing an existing final chapter and the user confirmed it.
-     - Add `--include-codex` **only** if approved Codex/timeline edits were applied in this step.
-5. If the CLI reports uncommitted local edits in `chapters/chXXX.md`, stop immediately and explain how to inspect/commit them first. If `index` warns of an Embedding model/dimension mismatch, report that `novel-forge reindex` is needed (FTS5 is already updated).
-6. Report the final path, word count, Git commit SHA/message, and link `chapters/chXXX.md`, `summaries/chXXX.md`, and `DASHBOARD.md`.
+   - Pass `--include-codex` when `codex/` was updated.
+   - Pass `--confirm-overwrite` only when replacing an existing chapter that was intentionally rewritten.
+6. If `finalize` reports **uncommitted local manual edits** in `chapters/chXXX.md`, stop immediately in both modes, preserve `drafts/chXXX.md`, and explain how to inspect/commit the manual edits first.
+7. Report the final path, word count, Git commit SHA/message, and link `chapters/chXXX.md`, `summaries/chXXX.md`, and `DASHBOARD.md`. (In `semi` mode during an active `/novel-auto` run, immediately proceed to draft the next chapter.)

@@ -1,7 +1,8 @@
 ---
 chapter: {chapter}
 title: "{title}"
-status: draft
+status: auto
+pacing: rising
 target_words: 3000
 timelines: ["主线"]
 povs: []

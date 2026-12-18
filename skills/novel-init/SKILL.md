@@ -11,15 +11,15 @@ description: >-
 
 ## Steps
 
-1. Confirm three inputs with the user (only ask for missing ones):
-   - Target directory (each book lives in its own folder, e.g., `~/novels/my-book`).
-   - Book title (`--title`).
-   - Genre profile (`speculative-drama` by default, or `custom`). Inspect available profiles in [profiles](../../profiles/) if asked.
+1. Resolve three inputs without unnecessary back-and-forth:
+   - Target directory: use the user's path if given; otherwise `./<slug>` (or `~/novels/<slug>` when appropriate). Only ask if no directory or premise is usable.
+   - Book title (`--title`): use the user's title or invent a fitting working title from their premise.
+   - Genre profile: default to `speculative-drama` (or `custom` if requested). See [profiles](../../profiles/).
+   - Workflow mode: default to `auto` (full-auto whole book); pass `--mode semi` if the user asks for 半自动 (pause after each chapter for review).
 2. Run the sibling CLI [bin/novel-forge](../../bin/novel-forge) (always quote paths with spaces):
    ```bash
-   "<plugin_dir>/bin/novel-forge" init "<target_dir>" --title "<title>" --profile speculative-drama --json
+   "<plugin_dir>/bin/novel-forge" init "<target_dir>" --title "<title>" --profile speculative-drama --mode auto --json
    ```
    - Never overwrite an existing `book.yaml`.
-   - If the command warns about missing Git `user.name` / `user.email`, relay the exact hint to the user.
-3. Remind the user (briefly) where to configure the optional OpenAI-compatible or Gemini Embedding API key (`NOVEL_EMBED_API_KEY` env var or `~/.config/novel-forge/config.env`, never inside `book.yaml`).
-4. Share clickable links to `book.yaml`, `outline/premise.md`, and `DASHBOARD.md`, and suggest starting with `/novel-outline` or `/novel-codex`.
+   - Relay any Git identity warning from the command output.
+3. If the user also provided a premise/synopsis and wants writing to start, continue straight into `novel-auto` (or `novel-outline`) instead of stopping. Otherwise share clickable links to `book.yaml`, `outline/premise.md`, and `DASHBOARD.md`.

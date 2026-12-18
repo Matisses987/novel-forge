@@ -64,16 +64,14 @@ def pack_chapter(
     if beat_exists:
         beat_meta, beat_body = read_markdown(beat_path)
     beat_status = str(beat_meta.get("status") or ("draft" if beat_exists else "missing")).strip()
-    beat_approved = beat_exists and beat_status.lower() == "approved"
+    beat_approved = beat_exists and beat_status.lower() in ("approved", "auto")
 
     if require_approved and not beat_approved:
         raise NovelForgeError(
-            f"章节 {slug} 的节拍尚未确认（当前状态：{beat_status}）。请先运行 novel-beat 并将 status 改为 approved。"
+            f"章节 {slug} 的节拍尚未就绪（当前状态：{beat_status}）。请先运行 novel-beat 并将 status 改为 auto 或 approved。"
         )
     if not beat_exists:
         warnings.append(f"未找到 {beat_path.relative_to(root).as_posix()}。")
-    elif not beat_approved:
-        warnings.append(f"{beat_path.relative_to(root).as_posix()} 当前状态为 '{beat_status}'（尚未 approved）。")
 
     injected_paths: set[str] = set()
     sections: list[str] = []
@@ -95,6 +93,25 @@ def pack_chapter(
             injected_paths.add(rel_vol)
 
     if ch_num > 1:
+        # Recent pacing curve (up to last 3 finalized/beated chapters) for autonomous rhythm control
+        pacing_lines: list[str] = []
+        for prev_i in range(max(1, ch_num - 3), ch_num):
+            p_slug = chapter_slug(prev_i)
+            p_meta: dict[str, Any] = {}
+            for cand in (get_summary_path(root, prev_i), get_beat_path(root, prev_i), get_final_path(root, prev_i)):
+                if cand.is_file():
+                    cm, _ = read_markdown(cand)
+                    for k in ("title", "pacing", "povs", "timelines"):
+                        if cm.get(k) and not p_meta.get(k):
+                            p_meta[k] = cm[k]
+            if p_meta:
+                p_title = p_meta.get("title") or "未命名"
+                p_pace = p_meta.get("pacing") or "未标注"
+                p_pov = ", ".join(str(x) for x in (p_meta.get("povs") or [])) or "-"
+                pacing_lines.append(f"- `{p_slug}`《{p_title}》：节奏=`{p_pace}`｜POV=`{p_pov}`")
+        if pacing_lines:
+            sections.append("## 近期章节节奏参考\n\n" + "\n".join(pacing_lines))
+
         prev_slug = chapter_slug(ch_num - 1)
         prev_sum = get_summary_path(root, ch_num - 1)
         if prev_sum.is_file():
@@ -203,6 +220,7 @@ def pack_chapter(
             warnings.append(f"task=polish 但未找到 drafts/{slug}.md。")
 
     guidance = list(profile_cfg.get("draft_guidance") or [])
+    pacing_guidance = list(profile_cfg.get("pacing_guidance") or [])
     cliche_sample = load_cliches(root, book_cfg)[:20]
     constraint_lines = [
         f"- **任务**：{_TASK_INSTRUCTIONS[task]}",
@@ -210,6 +228,8 @@ def pack_chapter(
     ]
     for g in guidance:
         constraint_lines.append(f"- **体裁指引**：{g}")
+    for pg in pacing_guidance:
+        constraint_lines.append(f"- **节奏控制**：{pg}")
     if cliche_sample:
         constraint_lines.append(
             "- **避免高频套话（节选）**：" + "、".join(cliche_sample)

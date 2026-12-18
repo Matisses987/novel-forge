@@ -9,6 +9,7 @@ import urllib.request
 from array import array
 from typing import Any, Callable
 
+from . import __version__
 from .config import EmbeddingConfig
 from .errors import EmbeddingError
 
@@ -131,7 +132,7 @@ class EmbeddingClient:
         headers = {
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "novel-forge/0.1.0",
+            "User-Agent": f"novel-forge/{__version__}",
         }
         payload = {"model": self.config.model, "input": batch}
         body = self._post_json(url, headers, payload)
@@ -156,7 +157,7 @@ class EmbeddingClient:
         headers = {
             "x-goog-api-key": self.config.api_key,
             "Content-Type": "application/json",
-            "User-Agent": "novel-forge/0.1.0",
+            "User-Agent": f"novel-forge/{__version__}",
         }
         payload = {
             "requests": [

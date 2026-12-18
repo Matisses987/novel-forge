@@ -32,6 +32,7 @@ ALLOWED_PLUGIN_FIELDS = {
 }
 
 EXPECTED_SKILLS = {
+    "novel-auto",
     "novel-init",
     "novel-codex",
     "novel-outline",
@@ -75,8 +76,11 @@ codex_refs: []
     assert p_draft["beat_approved"] is False
     assert Path(p_draft["pack_path"]).is_file()
 
-    # Approve beat
-    beat_path.write_text(beat_text.replace("status: draft", "status: approved"), encoding="utf-8")
+    # Approve beat (auto status is also treated as ready)
+    beat_path.write_text(
+        beat_text.replace("status: draft", "status: auto\npacing: peak"),
+        encoding="utf-8",
+    )
     p_ok = pack_chapter(sample_book, 1, task="draft", require_approved=True)
     assert p_ok["beat_approved"] is True
     assert "char-lin-yuan" in p_ok["codex_included"]
@@ -99,12 +103,12 @@ codex_refs: []
     with pytest.raises(ExportError):
         export_book(sample_book, fmt="md")
 
-    # Finalize without --confirm blocked
+    # Finalize without --confirm or --auto blocked
     with pytest.raises(FinalizeError):
         finalize_chapter(sample_book, 1, confirm=False)
 
-    # Finalize succeeds
-    fin = finalize_chapter(sample_book, 1, confirm=True)
+    # Finalize with --auto succeeds on default workflow.mode=auto book
+    fin = finalize_chapter(sample_book, 1, auto=True)
     assert fin["committed"] is True
     assert fin["overwrote"] is False
     assert (sample_book / "chapters" / "ch001.md").is_file()
@@ -137,13 +141,16 @@ codex_refs: []
     assert fin2["overwrote"] is True
     assert fin2["committed"] is True
 
-    # Chapter 2 pack includes chapter 1 tail
+    # Chapter 2 pack includes chapter 1 tail and recent pacing context
     (sample_book / "beats" / "ch002.md").write_text(
-        "---\nchapter: 2\nvolume: 1\ntitle: 旧港\nstatus: approved\n---\n苏晴翻开卷宗。",
+        "---\nchapter: 2\nvolume: 1\ntitle: 旧港\nstatus: auto\npacing: fallout\n---\n苏晴翻开卷宗。",
         encoding="utf-8",
     )
     p2 = pack_chapter(sample_book, 2, task="draft", require_approved=True)
-    assert "末尾衔接句" in Path(p2["pack_path"]).read_text(encoding="utf-8")
+    p2_text = Path(p2["pack_path"]).read_text(encoding="utf-8")
+    assert "末尾衔接句" in p2_text
+    assert "近期章节节奏参考" in p2_text
+    assert "peak" in p2_text
 
     # Export md & txt skips unfinalized drafts/ch002.md
     exp_md = export_book(sample_book, fmt="md")
@@ -198,7 +205,41 @@ def test_cli_wrapper_handles_spaces_and_flag_order(tmp_path: Path) -> None:
     )
     st = json.loads(proc_st.stdout)
     assert st["title"] == "空格路径测试"
+    assert st["workflow"]["mode"] == "auto"
+    assert st["next_chapter"] == 1
     assert "top-secret-never-print" not in proc_st.stdout
+
+
+def test_semi_mode_blocks_auto_finalize_and_cli_init(tmp_path: Path) -> None:
+    from novel_forge.book import init_book
+
+    semi_dir = tmp_path / "semi-book"
+    init_res = init_book(semi_dir, title="半自动测试", mode="semi", init_git=True)
+    assert init_res["mode"] == "semi"
+    subprocess.run(["git", "config", "user.name", "Test Author"], cwd=semi_dir, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=semi_dir, check=True)
+
+    (semi_dir / "drafts" / "ch001.md").write_text(
+        "---\nchapter: 1\ntitle: 测试\n---\n\n正文内容。",
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalizeError):
+        finalize_chapter(semi_dir, 1, auto=True)
+    # Explicit confirm (after user chapter review) succeeds in semi mode
+    res = finalize_chapter(semi_dir, 1, confirm=True)
+    assert res["committed"] is True
+
+    # CLI status reports semi mode and next_chapter == 2
+    cli = PLUGIN_DIR / "bin" / "novel-forge"
+    proc = subprocess.run(
+        [str(cli), "status", "--book", str(semi_dir), "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    st = json.loads(proc.stdout)
+    assert st["workflow"]["mode"] == "semi"
+    assert st["next_chapter"] == 2
 
 
 def test_plugin_manifest_and_skills_valid() -> None:

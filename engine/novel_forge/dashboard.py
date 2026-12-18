@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .book import list_chapters, load_book_config
+from .book import get_workflow_mode, list_chapters, load_book_config
 from .codex import load_codex
 from .store import get_index_status
 
@@ -25,8 +25,9 @@ def render_dashboard(root: Path) -> str:
 
     total_final_words = sum(r["word_count"] for r in finals.values())
     total_draft_words = sum(r["word_count"] for r in drafts.values())
+    mode = get_workflow_mode(cfg)
     approved_beats = sum(
-        1 for r in beats.values() if str(r.get("status") or "").lower() == "approved"
+        1 for r in beats.values() if str(r.get("status") or "").lower() in ("approved", "auto")
     )
     idx_status = get_index_status(root)
     idx_meta = idx_status.get("meta") or {}
@@ -47,9 +48,10 @@ def render_dashboard(root: Path) -> str:
         "| 指标 | 数值 |",
         "| :--- | :--- |",
         f"| 体裁模板 | `{profile}` |",
+        f"| 协作模式 | `{mode}` |",
         f"| 已定稿章节 | {len(finals)} 章（共 {total_final_words:,} 字） |",
         f"| 草稿区章节 | {len(drafts)} 章（共 {total_draft_words:,} 字） |",
-        f"| 节拍清单 | {len(beats)} 份（已确认 {approved_beats} 份） |",
+        f"| 节拍清单 | {len(beats)} 份（已就绪 {approved_beats} 份） |",
         f"| 章节摘要 | {len(summaries)} 份 |",
         f"| 索引状态 | {idx_status['total_chunks']} chunks / {idx_status['total_vectors']} 向量 / 待更新文件 {idx_status['stale_files']} |",
         f"| 向量模型 | {emb_label} |",

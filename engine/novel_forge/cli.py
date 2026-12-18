@@ -16,6 +16,8 @@ from . import __version__
 from .book import (
     check_git_identity,
     find_book_root,
+    get_next_chapter_num,
+    get_workflow_mode,
     init_book,
     list_chapters,
     list_profiles,
@@ -54,12 +56,13 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, Any], list[str]]:
         args.directory,
         title=args.title,
         profile=args.profile,
+        mode=args.mode,
         init_git=not args.no_git,
     )
     lines = [
         f"已初始化书籍：{res['title']}",
         f"- 目录：{res['book_root']}",
-        f"- 模板：{res['profile']}",
+        f"- 模板：{res['profile']}｜模式：{res['mode']}",
         f"- 看板：{res['dashboard_path']}",
         f"- Git：{'已初始化' if res['git_initialized'] else '未初始化'}",
     ]
@@ -93,10 +96,15 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         if proc.returncode == 0:
             git_dirty = [ln for ln in proc.stdout.splitlines() if ln.strip()]
 
+    wf = dict(cfg.get("workflow") or {})
+    wf["mode"] = get_workflow_mode(cfg)
+    next_ch = get_next_chapter_num(root)
     res = {
         "book_root": str(root),
         "title": cfg.get("title"),
         "profile": cfg.get("profile"),
+        "workflow": wf,
+        "next_chapter": next_ch,
         "final_chapters": len(finals),
         "final_words": sum(c["word_count"] for c in finals),
         "draft_chapters": len(drafts),
@@ -109,9 +117,9 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         "warnings": warnings,
     }
     lines = [
-        f"书籍：{res['title']} ({res['profile']})",
+        f"书籍：{res['title']} ({res['profile']}｜mode={wf['mode']})",
         f"- 目录：{root}",
-        f"- 定稿：{res['final_chapters']} 章（{res['final_words']:,} 字）｜草稿：{res['draft_chapters']} 章｜节拍：{res['beats']} 份｜Codex：{res['codex_entries']} 条",
+        f"- 定稿：{res['final_chapters']} 章（{res['final_words']:,} 字，下一章 ch{next_ch:03d}）｜草稿：{res['draft_chapters']} 章｜节拍：{res['beats']} 份｜Codex：{res['codex_entries']} 条",
         f"- 索引：{idx['total_chunks']} chunks / {idx['total_vectors']} 向量 / 待更新 {idx['stale_files']} 个文件",
         f"- Embedding：{emb['provider']} / {emb['model'] or '(未设)'} / key={emb['api_key_status']}",
         f"- Git 未提交改动：{res['git_dirty_count']} 项",
@@ -195,6 +203,7 @@ def _cmd_finalize(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[
         root,
         args.chapter,
         confirm=args.confirm,
+        auto=args.auto,
         confirm_overwrite=args.confirm_overwrite,
         message=args.message,
         no_commit=args.no_commit,
@@ -327,6 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("directory", help="新书目录路径")
     p_init.add_argument("--title", required=True, help="书名")
     p_init.add_argument("--profile", default="speculative-drama", help="体裁模板名")
+    p_init.add_argument("--mode", choices=("auto", "semi"), default="auto", help="工作模式：auto（全自动完成全书）或 semi（每章审阅后继续）")
     p_init.add_argument("--no-git", action="store_true", help="跳过 git init")
 
     sub.add_parser("status", parents=[common], help="查看书籍与索引状态")
@@ -357,7 +367,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_fin = sub.add_parser("finalize", parents=[common], help="定稿写入 chapters/ 并提交 Git")
     p_fin.add_argument("chapter", help="章节号")
-    p_fin.add_argument("--confirm", action="store_true", help="确认定稿（必填）")
+    p_fin.add_argument("--confirm", action="store_true", help="作者已审阅同意本章定稿（semi 模式必填）")
+    p_fin.add_argument("--auto", action="store_true", help="全自动模式定稿（仅 workflow.mode=auto 允许）")
     p_fin.add_argument("--confirm-overwrite", action="store_true", help="确认覆盖已存在的定稿")
     p_fin.add_argument("--message", default=None, help="自定义 Git 提交信息")
     p_fin.add_argument("--no-commit", action="store_true", help="跳过 Git 提交")

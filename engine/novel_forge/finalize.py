@@ -15,6 +15,8 @@ from .book import (
     get_draft_path,
     get_final_path,
     get_summary_path,
+    get_workflow_mode,
+    load_book_config,
     parse_chapter_num,
 )
 from .dashboard import write_dashboard
@@ -39,6 +41,7 @@ def finalize_chapter(
     chapter: int | str,
     *,
     confirm: bool = False,
+    auto: bool = False,
     confirm_overwrite: bool = False,
     message: str | None = None,
     no_commit: bool = False,
@@ -46,9 +49,16 @@ def finalize_chapter(
     include_codex: bool = False,
     client: EmbeddingClient | None = None,
 ) -> dict[str, Any]:
-    if not confirm:
+    book_cfg = load_book_config(root)
+    mode = get_workflow_mode(book_cfg)
+    if auto and mode == "semi" and not confirm:
         raise FinalizeError(
-            "安全闸门拦截：定稿必须传入 --confirm（仅在获得作者明确确认后执行）。"
+            "当前书籍为 semi（半自动模式），每章须经作者审阅同意后传入 --confirm 定稿；"
+            "如需全自动连续写作，请将 book.yaml 中 workflow.mode 改为 auto。"
+        )
+    if not confirm and not auto:
+        raise FinalizeError(
+            "安全闸门拦截：定稿必须传入 --auto（全自动模式）或 --confirm（半自动模式，经作者审阅同意后）。"
         )
 
     ch_num = parse_chapter_num(chapter)
@@ -69,7 +79,7 @@ def finalize_chapter(
     if final_path.exists():
         if not confirm_overwrite:
             raise FinalizeError(
-                f"定稿文件 {rel_final} 已存在。如需覆盖，请先向作者再次确认并传入 --confirm-overwrite。"
+                f"定稿文件 {rel_final} 已存在。如需覆盖，请传入 --confirm-overwrite（防止误覆盖既有章节；旧版本仍会保留在 Git 历史中）。"
             )
         if has_git:
             st = _run_git(root, ["status", "--porcelain", "--", rel_final])

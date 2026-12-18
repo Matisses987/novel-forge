@@ -479,3 +479,19 @@ novel-forge doctor                      # 环境体检：Python/Git/FTS5/Embeddi
 3. **Python 引擎实现**：按模块实现 `config`、`book`、`codex`、`tokenizer`、`embedding`、`store`、`checker`、`packer`、`dashboard`、`finalize`、`exporter` 与 `cli`（含 `doctor`）。
 4. **10 个 Skill 与文档**：编写 `skills/novel-*/SKILL.md` 与插件 `README.md`。
 5. **测试、挂载与验证**：运行全部 `pytest` 单测与端到端冒烟，挂载到 `~/.gemini/config/plugins/novel-forge` 并核验插件发现。
+
+---
+
+## 15. 变更记录：v0.2.0 全自动 / 半自动双模式升级
+
+- **双模式工作流（`workflow.mode: auto | semi`，默认 `auto`）**：两种模式都不在大纲、节拍、设定等细碎步骤反复征求确认。
+  - `book.yaml` 新增 `workflow` 配置段（`mode`、`max_self_revisions: 2`、`auto_update_codex: true`、`auto_export_on_complete: true`）。`init` 新增 `--mode auto|semi`。
+  - **`auto`（全自动模式）**：用户提供需求或梗概后，AI 通过 `/novel-auto` 自主完成**整本书**（建书 → 总纲与跨卷续纲 → 初始 Codex → 逐章节拍与节奏 → 起草 → 硬校验自改 → 摘要/设定/时间线沉淀 → `finalize --auto` 定稿与 Git 提交 → 完成后自动导出）。
+  - **`semi`（半自动模式）**：同样跳过所有细碎确认，但**每完成一章（写入 `drafts/chXXX.md` 并完成自检修订）就停下来供用户审阅**；按修改意见修订后再次审阅，用户同意后以 `finalize --confirm` 定稿入 `chapters/` 并自动继续下一章。
+- **自主节奏控制**：
+  - 节拍与摘要 frontmatter 新增 `pacing`（`calm` / `rising` / `peak` / `fallout`）；`speculative-drama` 新增 `pacing_guidance`。
+  - `packer.py` 自动注入近 3 章节奏与 POV 参考，辅助 AI 形成波浪式张力曲线。
+- **引擎级安全边界**：
+  - `finalize --auto` 在 `workflow.mode: semi` 书籍上被拒绝（确保不会跳过逐章审阅）；
+  - 覆盖既有已定稿章节仍需显式 `--confirm-overwrite`（防误覆盖）；
+  - `chapters/` 中存在**未提交的本地手改**时，无论 `auto` 还是 `semi` 均拒绝覆盖。

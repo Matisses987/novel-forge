@@ -1,23 +1,23 @@
 ---
 name: novel-outline
 description: >-
-  Co-writes or revises the book premise (outline/premise.md) and volume outlines
-  (outline/volumes/vol-XX.md) in a Novel Forge workspace. Use when the user
-  wants to develop a story logline, theme, motifs, overall plot, or volume arc.
+  Writes or revises the book premise (outline/premise.md) and volume outlines
+  (outline/volumes/vol-XX.md) including chapter plan and pacing curve in a
+  Novel Forge workspace. Use when expanding a synopsis into an outline or
+  planning/revising volume arcs.
 ---
 
 # Novel Outline
 
 ## Steps
 
-1. Read `book.yaml`, `outline/premise.md`, and any existing `outline/volumes/*.md` plus relevant `codex/` entries.
-2. Collaborate as a story editor:
-   - For `speculative-drama`, sharpen the What-if premise, theme vs. antithesis, recurring motifs, hard-rule costs, POV arc intersections, and multi-line turning points.
-   - Keep `use_volumes` in `book.yaml` respected (do not create volume files if `false`).
-3. Present major structural changes as a clear draft before replacing existing outline sections.
-4. Once agreed, write to `outline/premise.md` or `outline/volumes/vol-XX.md` (following the active profile's `templates/`).
-5. Run incremental indexing so outline updates are searchable:
+1. Read `book.yaml`, `outline/premise.md`, existing `outline/volumes/*.md`, and relevant `codex/` entries.
+2. Build a cohesive outline directly from the user's requirements/premise without pausing for section-by-section confirmation:
+   - For `speculative-drama`, include What-if premise, theme vs. antithesis, recurring motifs, hard-rule costs, POV arc table, multi-line turning points, total planned chapter scope, and a chapter-by-chapter plan annotated with intended `pacing` (`calm` / `rising` / `peak` / `fallout`).
+   - Respect `use_volumes` in `book.yaml`.
+   - Make decisive creative choices for any unspecified details (only pause if the user explicitly asked to review the outline before writing).
+3. Write to `outline/premise.md` and `outline/volumes/vol-XX.md`, then refresh the index via [bin/novel-forge](../../bin/novel-forge):
    ```bash
    "<plugin_dir>/bin/novel-forge" index --book "<book_dir>" --json
    ```
-6. Link the updated outline files for review and offer to break down a chapter with `/novel-beat`.
+4. Summarize the key outline/pacing choices concisely and link the updated files.

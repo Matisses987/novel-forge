@@ -18,6 +18,12 @@ DEFAULT_BOOK_CONFIG: dict[str, Any] = {
     "language": "zh-CN",
     "profile": "speculative-drama",
     "use_volumes": True,
+    "workflow": {
+        "mode": "auto",  # auto（全自动完成全书）| semi（半自动：每完成一章停下审阅）
+        "max_self_revisions": 2,
+        "auto_update_codex": True,
+        "auto_export_on_complete": True,
+    },
     "chapter_defaults": {
         "min_words": 2500,
         "max_words": 5000,

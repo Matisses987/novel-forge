@@ -6,7 +6,7 @@
 
 本地优先的 **Google Antigravity 原生 AI 小说写作插件**。
 
-以 **纯 Markdown / YAML / Git 书稿仓库** 为底层，结合 **Codex 精确词条**、**SQLite FTS5（CJK 2-gram）+ 外部 Embedding API 混合检索**、**节拍先行（Beats-first）共创流程** 与 **程序化硬校验**，原生复用你的 Antigravity 模型与工具进行长篇小说创作。
+以 **纯 Markdown / YAML / Git 书稿仓库** 为底层，结合 **Codex 精确词条**、**SQLite FTS5（CJK 2-gram）+ 外部 Embedding API 混合检索**、**节奏曲线控制** 与 **程序化硬校验**。提供**全自动（`auto`）**与**半自动（`semi`）**两种清晰模式——两种模式都不在大纲、节拍、设定等细碎步骤反复打断。
 
 完整架构与设计说明见 [DESIGN.md](./DESIGN.md)。
 
@@ -14,9 +14,11 @@
 
 ## 核心特性
 
+- **双模式创作（`/novel-auto`）**：
+  - **`auto`（全自动，默认）**：人提供需求或梗概后，AI 自主完成**整本书**的策划与创作（总纲、跨卷续纲、初始 Codex、逐章节拍与 `pacing` 节奏曲线、起草、硬校验自改、摘要/设定沉淀、定稿与 Git 提交、完成后自动导出）。
+  - **`semi`（半自动）**：同样跳过所有细碎确认，但**每完成一章（写入 `drafts/chXXX.md` 并自检修订完毕）停下来由你审阅**；提出修改意见后由 AI 改完再看，你同意后定稿提交 Git 并自动继续下一章。引擎层在 `semi` 模式下禁止 `--auto` 定稿，保证不会跳过审阅。
 - **文件即数据库（零黑盒）**：每本书都是独立文件夹，所有大纲、设定、节拍、草稿、定稿均为可读 Markdown/YAML，自动初始化 Git 并忽略 `.novel/` 索引。
-- **导演-执笔人机边界**：你定大纲与节拍（`status: approved`），AI 写初稿与局部改写到 `drafts/`；绝不未经确认覆盖 `chapters/`。
-- **双保险定稿与最小范围提交**：`finalize` 强制 `--confirm`（覆盖旧定稿需 `--confirm-overwrite`），检测到 `chapters/` 未提交手改时拒绝覆写；仅提交本次相关文件。
+- **Git 快照兜底 + 防误覆盖**：每章定稿自动打一个最小范围 Git 提交（随时可回滚）；若检测到 `chapters/` 中存在**未提交的本地手改**，两种模式下都会主动拦截防丢稿。支持随时在 `book.yaml` 中切换 `workflow.mode`（`auto` ↔ `semi`）。
 - **四层上下文召回与混合检索**：
   1. 必选骨架（总纲、当前卷纲、上章摘要、上章末尾片段）；
   2. 精确 Codex 词条（`always_include` → 显式 `cast`/`codex_refs` → 别名/触发词命中）；
@@ -90,13 +92,14 @@ NOVEL_EMBED_API_KEY=your_gemini_api_key_here
 
 | 指令 | 说明 |
 | :--- | :--- |
-| `/novel-init` | 按体裁模板初始化新书、`git init` 与 `DASHBOARD.md` |
+| **`/novel-auto`** | **主力入口**：支持 `auto`（给需求后全自动完成全书）与 `semi`（每写完一章停下审阅，同意后继续下一章） |
+| `/novel-init` | 按体裁模板与模式（`--mode auto\|semi`）初始化新书、`git init` 与 `DASHBOARD.md` |
 | `/novel-codex` | 维护人物弧光卡、世界观硬设定、势力、地点与 `codex/timeline.md` |
-| `/novel-outline` | 共创总纲（`outline/premise.md`）与卷纲（`outline/volumes/`） |
-| `/novel-beat` | 规划单章节拍（标 POV 与时间线分支），需作者拍板为 `approved` |
-| `/novel-draft` | 四层上下文召回，按已确认节拍起草/局部改写到 `drafts/` |
-| `/novel-check` | 运行程序化硬校验（字数、重复词、连续句首、AI 套话、疑似未登记人名） |
-| `/novel-finalize` | 双闸门确认后写入 `chapters/`、生成摘要、按确认更新 Codex、建索引并 Git 提交 |
+| `/novel-outline` | 编写或修订总纲（`outline/premise.md`）、卷纲与节奏规划 |
+| `/novel-beat` | 规划单章节拍与 `pacing` 档位（直接就绪，不阻塞） |
+| `/novel-draft` | 四层上下文召回（含近 3 章节奏参考），起草或局部改写到 `drafts/` |
+| `/novel-check` | 运行程序化硬校验；对草稿中的 `error`/明显 `warn` 自动修订（最多 `max_self_revisions` 轮） |
+| `/novel-finalize` | 写入 `chapters/`、生成摘要、更新 Codex、建索引并提交 Git 快照（`auto` 用 `--auto`，`semi` 经审阅同意后用 `--confirm`） |
 | `/novel-query` | 跨书混合检索（精确 Codex + FTS5 + 向量 RAG） |
 | `/novel-pack` | 生成不含任何 Key 的单文件上下文包，方便粘贴/上传至 Gemini 网页聊天 |
 | `/novel-export` | 导出已定稿章节为合并版 `.md` 或 `.txt` |
@@ -110,14 +113,14 @@ NF="$HOME/.gemini/config/plugins/novel-forge/bin/novel-forge"
 
 "$NF" doctor                                         # 环境体检
 "$NF" doctor --ping                                  # 含 Embedding 连通性测试
-"$NF" init ~/novels/demo --title "示例书名"           # 初始化新书（默认 speculative-drama）
+"$NF" init ~/novels/demo --title "示例书名" --mode auto   # 初始化新书（可选 --mode semi）
 "$NF" status --book ~/novels/demo                    # 状态总览
 "$NF" index --book ~/novels/demo                     # 增量更新 FTS5 + 向量索引
 "$NF" reindex --book ~/novels/demo                   # 切换 Embedding 模型/维度后重建
 "$NF" query "林渊 观测站" --book ~/novels/demo        # 混合检索
 "$NF" check 1 --book ~/novels/demo                   # 硬校验草稿
 "$NF" pack 1 --task draft --book ~/novels/demo       # 导出上下文协作包
-"$NF" finalize 1 --confirm --book ~/novels/demo      # 定稿并提交 Git 快照
+"$NF" finalize 1 --auto --book ~/novels/demo         # 全自动模式定稿（semi 模式经审阅同意后用 --confirm）
 "$NF" export --format md --book ~/novels/demo        # 导出已定稿整书
 ```
 

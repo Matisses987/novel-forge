@@ -103,6 +103,19 @@ def load_book_config(root: Path) -> dict[str, Any]:
     return deep_merge(DEFAULT_BOOK_CONFIG, read_raw_book_config(root))
 
 
+def get_workflow_mode(book_cfg: dict[str, Any]) -> str:
+    wf = book_cfg.get("workflow") or {}
+    mode = str(wf.get("mode") or "auto").strip().lower()
+    if mode in ("semi", "semi-auto", "semiauto"):
+        return "semi"
+    return "auto"
+
+
+def get_next_chapter_num(root: Path) -> int:
+    finals = list_chapters(root, "chapters")
+    return (finals[-1]["chapter"] + 1) if finals else 1
+
+
 def list_profiles() -> list[dict[str, Any]]:
     profiles_dir = get_profiles_dir()
     if not profiles_dir.is_dir():
@@ -229,8 +242,12 @@ def init_book(
     *,
     title: str,
     profile: str = "speculative-drama",
+    mode: str = "auto",
     init_git: bool = True,
 ) -> dict[str, Any]:
+    norm_mode = str(mode or "auto").strip().lower()
+    if norm_mode not in ("auto", "semi"):
+        raise NovelForgeError(f"无效的工作模式：{mode}（仅支持 auto 或 semi）")
     root = Path(target_dir).expanduser().resolve()
     if (root / BOOK_FILENAME).exists():
         raise BookExistsError(f"目标目录已存在 {BOOK_FILENAME}：{root}")
@@ -264,6 +281,7 @@ def init_book(
             "title": title,
             "profile": profile,
             "use_volumes": use_volumes,
+            "workflow": {"mode": norm_mode},
             "chapter_defaults": profile_cfg.get("chapter_defaults") or {},
         },
     )
@@ -334,6 +352,7 @@ def init_book(
         "book_root": str(root),
         "title": title,
         "profile": profile,
+        "mode": norm_mode,
         "use_volumes": use_volumes,
         "codex_categories": categories,
         "dashboard_path": str(dashboard_path),

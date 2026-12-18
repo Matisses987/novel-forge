@@ -1,15 +1,15 @@
 {
   "name": "novel-forge",
   "displayName": "Novel Forge",
-  "description": "Local-first AI novel writing workflow with Codex memory, hybrid FTS5 + vector RAG, beat-first drafting, deterministic quality checks, and Git-backed finalization.",
-  "version": "0.1.0",
+  "description": "Local-first Antigravity plugin for full-auto (whole book) or semi-auto (per-chapter review) AI novel writing with Codex memory, hybrid FTS5 + vector RAG, pacing control, deterministic checks, and Git-backed chapters.",
+  "version": "0.2.0",
   "author": "Matisses987",
   "homepage": "https://github.com/Matisses987/novel-forge",
   "repository": "https://github.com/Matisses987/novel-forge",
   "logo": "assets/logo.jpeg",
   "suggestedPrompts": [
-    "在当前目录初始化一本新的中长篇幻想/科幻小说",
-    "为下一章规划带 POV 和时间线标注的节拍清单",
-    "检索全书设定与前文并起草当前章节初稿"
+    "全自动模式：这是我的小说需求/梗概，请你自主完成整本书的策划、写作、定稿并导出",
+    "半自动模式：这是我的小说需求/梗概，每写完一章停下来给我审阅，我同意后再继续下一章",
+    "把当前已定稿章节导出为整书 TXT，并查看看板进度"
   ]
 }
