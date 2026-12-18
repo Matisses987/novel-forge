@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve symlinks so this wrapper works both from the source repo and from
+# ~/.gemini/config/plugins/novel-forge (even when the repo path has spaces).
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+BIN_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+PLUGIN_DIR="$(cd -P "$BIN_DIR/.." >/dev/null 2>&1 && pwd)"
+REPO_ROOT="$(cd -P "$PLUGIN_DIR/../.." >/dev/null 2>&1 && pwd)"
+
+XDG_VENV_PY="${XDG_DATA_HOME:-$HOME/.local/share}/novel-forge/.venv/bin/python"
+
+PYTHON_BIN=""
+if [ -n "${NOVEL_FORGE_PYTHON:-}" ] && [ -x "$NOVEL_FORGE_PYTHON" ]; then
+  PYTHON_BIN="$NOVEL_FORGE_PYTHON"
+elif [ -x "$PLUGIN_DIR/.venv/bin/python" ]; then
+  PYTHON_BIN="$PLUGIN_DIR/.venv/bin/python"
+elif [ -x "$REPO_ROOT/.venv/bin/python" ]; then
+  PYTHON_BIN="$REPO_ROOT/.venv/bin/python"
+elif [ -x "$XDG_VENV_PY" ]; then
+  PYTHON_BIN="$XDG_VENV_PY"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN="$(command -v python3)"
+else
+  echo "Error: python3 not found. Run '$PLUGIN_DIR/scripts/setup-venv.sh' first." >&2
+  exit 1
+fi
+
+export NOVEL_FORGE_PLUGIN_DIR="$PLUGIN_DIR"
+export PYTHONPATH="$PLUGIN_DIR/engine${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PYTHON_BIN" -m novel_forge.cli "$@"

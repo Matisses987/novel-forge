@@ -1,0 +1,24 @@
+name: speculative-drama
+display_name: "中长篇剧情 / 幻想 / 科幻"
+description: "侧重人物弧光、主题母题、硬设定规则与多线时间线；不强制网文式章末钩子。"
+use_volumes: true
+require_cliffhanger: false
+
+chapter_defaults:
+  min_words: 2500
+  max_words: 5000
+  povs: []
+  timelines:
+    - "主线"
+
+codex_categories:
+  - characters
+  - world
+  - factions
+  - locations
+
+draft_guidance:
+  - "以具体动作、感官细节和潜台词推进场景，避免直接总结人物情绪或点破主题。"
+  - "严格遵守 codex/world/ 中的硬设定规则与代价，不临时发明无铺垫的破局机制。"
+  - "多 POV 切换时保持各自独特的观察视角、信息边界与说话习惯，切忌全知剧透。"
+  - "多线时间线穿插时通过细节锚点（天气、物件、伤痕、称呼）明确时间位置，避免混淆。"

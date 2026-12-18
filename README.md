@@ -1,0 +1,134 @@
+<p align="center">
+  <img src="./assets/logo.jpeg" alt="Novel Forge" width="128" />
+</p>
+
+# Novel Forge
+
+本地优先的 **Google Antigravity 原生 AI 小说写作插件**。
+
+以 **纯 Markdown / YAML / Git 书稿仓库** 为底层，结合 **Codex 精确词条**、**SQLite FTS5（CJK 2-gram）+ 外部 Embedding API 混合检索**、**节拍先行（Beats-first）共创流程** 与 **程序化硬校验**，原生复用你的 Antigravity 模型与工具进行长篇小说创作。
+
+完整架构与设计说明见 [DESIGN.md](./DESIGN.md)。
+
+---
+
+## 核心特性
+
+- **文件即数据库（零黑盒）**：每本书都是独立文件夹，所有大纲、设定、节拍、草稿、定稿均为可读 Markdown/YAML，自动初始化 Git 并忽略 `.novel/` 索引。
+- **导演-执笔人机边界**：你定大纲与节拍（`status: approved`），AI 写初稿与局部改写到 `drafts/`；绝不未经确认覆盖 `chapters/`。
+- **双保险定稿与最小范围提交**：`finalize` 强制 `--confirm`（覆盖旧定稿需 `--confirm-overwrite`），检测到 `chapters/` 未提交手改时拒绝覆写；仅提交本次相关文件。
+- **四层上下文召回与混合检索**：
+  1. 必选骨架（总纲、当前卷纲、上章摘要、上章末尾片段）；
+  2. 精确 Codex 词条（`always_include` → 显式 `cast`/`codex_refs` → 别名/触发词命中）；
+  3. SQLite FTS5（CJK 2-gram 影子分词，无需 `jieba` 即可精准命中中文 2 字人名）；
+  4. 本地向量语义 RAG（float32 BLOB + `numpy` 余弦相似度 + RRF 融合；切换模型/维度时拦截混检并提示 `reindex`；未配 Key 或断网自动降级为 `fts_only`）。
+- **程序化硬校验（`/novel-check`）**：字数范围、高频重复 n-gram、连续句首重复、可定制 AI 套话黑名单、低置信度疑似未登记人名提示。
+- **可切换体裁模板**：内置 `speculative-drama`（中长篇剧情 / 幻想 / 科幻：人物弧光、主题母题、硬设定、多线时间线）与 `custom` 空白模板。
+- **看板与外部协作**：自动生成 `DASHBOARD.md` 供预览；`/novel-pack` 一键生成**不含任何 API Key** 的单文件上下文包，方便粘贴或上传至 Gemini 网页聊天协作。
+
+---
+
+## 安装
+
+### 方式一：通过 Antigravity CLI 从 GitHub 安装
+
+```bash
+agy plugin install github:Matisses987/novel-forge
+~/.gemini/config/plugins/novel-forge/scripts/setup-venv.sh
+```
+
+### 方式二：从源码或 Release 压缩包安装
+
+```bash
+# 克隆仓库（或解压 Release 压缩包）
+git clone https://github.com/Matisses987/novel-forge.git
+cd novel-forge
+
+# 链接到 Antigravity 全局插件目录
+mkdir -p ~/.gemini/config/plugins
+ln -sfn "$(pwd)" ~/.gemini/config/plugins/novel-forge
+
+# 创建隔离的 Python 虚拟环境（默认位于 ~/.local/share/novel-forge/.venv，避免插件监听扫描依赖）
+./scripts/setup-venv.sh
+```
+
+> **依赖说明**：需要 Python 3.10+（内置 SQLite FTS5）与 Git。`setup-venv.sh` 会自动兼容缺少 `python3-venv` 的 Debian/Ubuntu 环境（回退至 `python3 -m venv --without-pip` + `pip3 --python`）。
+
+---
+
+## 配置外部 Embedding API（可选）
+
+正文起草与推理 100% 复用你的 Antigravity 订阅；向量语义检索仅调用外部 Embedding API（支持 **OpenAI 兼容接口** 与 **Gemini Embedding**）。**未配置时自动降级为 Codex + FTS5**，不影响写作。
+
+创建 `~/.config/novel-forge/config.env`（`chmod 600`），或在 shell 环境变量中配置（**严禁将 API Key 写入 `book.yaml` 或 Git 仓库**）：
+
+```bash
+# OpenAI 兼容接口（默认）
+NOVEL_EMBED_PROVIDER=openai
+NOVEL_EMBED_BASE_URL=https://api.example.com/v1
+NOVEL_EMBED_MODEL=your-embedding-model
+NOVEL_EMBED_API_KEY=your_api_key_here
+```
+
+或使用 Gemini Embedding：
+
+```bash
+NOVEL_EMBED_PROVIDER=gemini
+NOVEL_EMBED_MODEL=gemini-embedding-001
+NOVEL_EMBED_API_KEY=your_gemini_api_key_here
+```
+
+检查环境与连通性：
+
+```bash
+~/.gemini/config/plugins/novel-forge/bin/novel-forge doctor --ping
+```
+
+---
+
+## 工作流与 Skill 一览
+
+| 指令 | 说明 |
+| :--- | :--- |
+| `/novel-init` | 按体裁模板初始化新书、`git init` 与 `DASHBOARD.md` |
+| `/novel-codex` | 维护人物弧光卡、世界观硬设定、势力、地点与 `codex/timeline.md` |
+| `/novel-outline` | 共创总纲（`outline/premise.md`）与卷纲（`outline/volumes/`） |
+| `/novel-beat` | 规划单章节拍（标 POV 与时间线分支），需作者拍板为 `approved` |
+| `/novel-draft` | 四层上下文召回，按已确认节拍起草/局部改写到 `drafts/` |
+| `/novel-check` | 运行程序化硬校验（字数、重复词、连续句首、AI 套话、疑似未登记人名） |
+| `/novel-finalize` | 双闸门确认后写入 `chapters/`、生成摘要、按确认更新 Codex、建索引并 Git 提交 |
+| `/novel-query` | 跨书混合检索（精确 Codex + FTS5 + 向量 RAG） |
+| `/novel-pack` | 生成不含任何 Key 的单文件上下文包，方便粘贴/上传至 Gemini 网页聊天 |
+| `/novel-export` | 导出已定稿章节为合并版 `.md` 或 `.txt` |
+
+---
+
+## 常用 CLI 命令
+
+```bash
+NF="$HOME/.gemini/config/plugins/novel-forge/bin/novel-forge"
+
+"$NF" doctor                                         # 环境体检
+"$NF" doctor --ping                                  # 含 Embedding 连通性测试
+"$NF" init ~/novels/demo --title "示例书名"           # 初始化新书（默认 speculative-drama）
+"$NF" status --book ~/novels/demo                    # 状态总览
+"$NF" index --book ~/novels/demo                     # 增量更新 FTS5 + 向量索引
+"$NF" reindex --book ~/novels/demo                   # 切换 Embedding 模型/维度后重建
+"$NF" query "林渊 观测站" --book ~/novels/demo        # 混合检索
+"$NF" check 1 --book ~/novels/demo                   # 硬校验草稿
+"$NF" pack 1 --task draft --book ~/novels/demo       # 导出上下文协作包
+"$NF" finalize 1 --confirm --book ~/novels/demo      # 定稿并提交 Git 快照
+"$NF" export --format md --book ~/novels/demo        # 导出已定稿整书
+```
+
+---
+
+## 运行测试
+
+```bash
+~/.local/share/novel-forge/.venv/bin/python -m pytest -v
+```
+
+## 许可证
+
+[MIT](./LICENSE)

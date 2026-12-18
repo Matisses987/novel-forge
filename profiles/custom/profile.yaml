@@ -1,0 +1,19 @@
+name: custom
+display_name: "自定义空白模板"
+description: "最小通用骨架，适合复制后按任意体裁（网文、悬疑、轻小说、短篇等）自行定制。"
+use_volumes: false
+require_cliffhanger: false
+
+chapter_defaults:
+  min_words: 1500
+  max_words: 5000
+  povs: []
+  timelines:
+    - "主线"
+
+codex_categories:
+  - characters
+  - notes
+
+draft_guidance:
+  - "保持视角统一与设定前后一致，严格遵循已确认的本章节拍。"

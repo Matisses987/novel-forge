@@ -1,0 +1,15 @@
+{
+  "name": "novel-forge",
+  "displayName": "Novel Forge",
+  "description": "Local-first AI novel writing workflow with Codex memory, hybrid FTS5 + vector RAG, beat-first drafting, deterministic quality checks, and Git-backed finalization.",
+  "version": "0.1.0",
+  "author": "Matisses987",
+  "homepage": "https://github.com/Matisses987/novel-forge",
+  "repository": "https://github.com/Matisses987/novel-forge",
+  "logo": "assets/logo.jpeg",
+  "suggestedPrompts": [
+    "在当前目录初始化一本新的中长篇幻想/科幻小说",
+    "为下一章规划带 POV 和时间线标注的节拍清单",
+    "检索全书设定与前文并起草当前章节初稿"
+  ]
+}
