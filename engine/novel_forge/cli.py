@@ -27,10 +27,12 @@ from .book import (
 from .checker import check_chapter
 from .codex import load_codex
 from .config import (
+    DEFAULT_BOOK_CONFIG,
     USER_CONFIG_ENV,
     get_plugin_dir,
     has_inline_api_key,
     resolve_embedding_config,
+    resolve_polish_skill,
 )
 from .dashboard import write_dashboard
 from .embedding import EmbeddingClient
@@ -99,6 +101,8 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
     wf = dict(cfg.get("workflow") or {})
     wf["mode"] = get_workflow_mode(cfg)
     rev = dict(cfg.get("review") or {})
+    pol = dict(cfg.get("polish") or {})
+    pol_resolved = resolve_polish_skill(cfg, book_root=root)
     next_ch = get_next_chapter_num(root)
     res = {
         "book_root": str(root),
@@ -106,6 +110,7 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         "profile": cfg.get("profile"),
         "workflow": wf,
         "review": rev,
+        "polish": {**pol, "skill_resolved": pol_resolved},
         "next_chapter": next_ch,
         "final_chapters": len(finals),
         "final_words": sum(c["word_count"] for c in finals),
@@ -118,8 +123,13 @@ def _cmd_status(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         "git_dirty": git_dirty[:20],
         "warnings": warnings,
     }
+    pol_label = (
+        f"on:{pol_resolved['skill']}({'ok' if pol_resolved['found'] else 'missing'})"
+        if pol.get("enabled", True)
+        else "off"
+    )
     lines = [
-        f"书籍：{res['title']} ({res['profile']}｜mode={wf['mode']}｜review={'on:' + str(rev.get('mode', 'single')) if rev.get('enabled', True) else 'off'})",
+        f"书籍：{res['title']} ({res['profile']}｜mode={wf['mode']}｜review={'on:' + str(rev.get('mode', 'single')) if rev.get('enabled', True) else 'off'}｜polish={pol_label})",
         f"- 目录：{root}",
         f"- 定稿：{res['final_chapters']} 章（{res['final_words']:,} 字，下一章 ch{next_ch:03d}）｜草稿：{res['draft_chapters']} 章｜节拍：{res['beats']} 份｜Codex：{res['codex_entries']} 条",
         f"- 索引：{idx['total_chunks']} chunks / {idx['total_vectors']} 向量 / 待更新 {idx['stale_files']} 个文件",
@@ -247,10 +257,12 @@ def _cmd_doctor(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
     git_id_ok, git_id_missing = check_git_identity(Path.cwd())
 
     book_info: dict[str, Any] | None = None
+    book_root: Path | None = None
     book_cfg: dict[str, Any] = {}
     warnings: list[str] = []
     try:
         root = find_book_root(book_arg)
+        book_root = root
         raw_cfg = read_raw_book_config(root)
         book_cfg = load_book_config(root)
         if has_inline_api_key(raw_cfg):
@@ -265,6 +277,7 @@ def _cmd_doctor(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         if book_arg:
             warnings.append(f"指定路径未找到 book.yaml：{book_arg}")
 
+    pol_resolved = resolve_polish_skill(book_cfg or DEFAULT_BOOK_CONFIG, book_root=book_root)
     emb_cfg = resolve_embedding_config(book_cfg)
     ping_res: dict[str, Any] | None = None
     if args.ping:
@@ -292,6 +305,7 @@ def _cmd_doctor(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         "plugin_dir": str(get_plugin_dir()),
         "profiles": [p["name"] for p in list_profiles()],
         "user_config_env_exists": USER_CONFIG_ENV.is_file(),
+        "polish_skill": pol_resolved,
         "embedding": emb_cfg.to_safe_dict(),
         "embedding_ping": ping_res,
         "book": book_info,
@@ -306,6 +320,7 @@ def _cmd_doctor(args: argparse.Namespace, book_arg: str | None) -> tuple[dict[st
         f"- Git：{res['git'] or '未安装'} / 身份配置={'OK' if git_id_ok else '缺少 ' + ', '.join(git_id_missing)}",
         f"- 插件目录：{res['plugin_dir']}",
         f"- 可用模板：{', '.join(res['profiles']) or '(无)'}",
+        f"- 润色 Skill：{pol_resolved['skill'] or '(未设)'} / {'OK' + (' + genre_doc' if pol_resolved['genre_md'] else '') if pol_resolved['found'] else '未安装（将自动跳过）'}",
         f"- Embedding：{emb_safe['provider']} / model={emb_safe['model'] or '(未设)'} / base_url={emb_safe['base_url']} / key={emb_safe['api_key_status']}",
     ]
     if ping_res is not None:

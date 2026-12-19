@@ -40,6 +40,7 @@ EXPECTED_SKILLS = {
     "novel-draft",
     "novel-check",
     "novel-review",
+    "novel-polish",
     "novel-finalize",
     "novel-query",
     "novel-pack",
@@ -209,8 +210,12 @@ def test_cli_wrapper_handles_spaces_and_flag_order(tmp_path: Path) -> None:
     assert st["workflow"]["mode"] == "auto"
     assert st["review"]["enabled"] is True
     assert st["review"]["mode"] == "single"
+    assert st["polish"]["enabled"] is True
+    assert st["polish"]["skill"] == "master-humanizer-skill"
+    assert "skill_resolved" in st["polish"]
     assert st["next_chapter"] == 1
     assert (book_dir / ".novel" / "reviews").is_dir()
+    assert (book_dir / ".novel" / "polishes").is_dir()
     assert "top-secret-never-print" not in proc_st.stdout
 
 
@@ -267,14 +272,54 @@ def test_plugin_manifest_and_skills_valid() -> None:
         assert isinstance(meta.get("description"), str) and len(meta["description"]) > 20
         assert body.strip()
 
-    # Read-only reviewer subagent definition
-    reviewer_md = PLUGIN_DIR / "agents" / "novel-reviewer.md"
-    assert reviewer_md.is_file()
-    r_meta, r_body = read_markdown(reviewer_md)
-    assert r_meta.get("name") == "novel-reviewer"
-    assert r_meta.get("subagent") is True
-    assert r_meta.get("mainAgent") is False
-    tools = set(r_meta.get("tools") or [])
-    assert "read_file" in tools
-    assert not (tools & {"write_file", "edit_file", "write_to_file", "replace_file_content", "run_command"})
-    assert r_body.strip()
+    # Read-only reviewer and polisher subagent definitions
+    forbidden_tools = {
+        "write_file",
+        "edit_file",
+        "write_to_file",
+        "replace_file_content",
+        "run_command",
+    }
+    for agent_name in ("novel-reviewer", "novel-polisher"):
+        agent_md = PLUGIN_DIR / "agents" / f"{agent_name}.md"
+        assert agent_md.is_file()
+        a_meta, a_body = read_markdown(agent_md)
+        assert a_meta.get("name") == agent_name
+        assert a_meta.get("subagent") is True
+        assert a_meta.get("mainAgent") is False
+        tools = set(a_meta.get("tools") or [])
+        assert "read_file" in tools
+        assert not (tools & forbidden_tools)
+        assert a_body.strip()
+
+
+def test_resolve_polish_skill_found_and_missing(tmp_path: Path) -> None:
+    from novel_forge.config import resolve_polish_skill
+
+    skills_root = tmp_path / "skills"
+    # Missing skill resolves gracefully
+    miss = resolve_polish_skill(
+        {"polish": {"skill": "no-such-skill", "genre_doc": "genres/novel.md"}},
+        skills_root=skills_root,
+    )
+    assert miss["configured"] is True
+    assert miss["found"] is False
+    assert miss["skill_md"] is None
+
+    # Installed skill with genre_doc resolves both paths
+    sk_dir = skills_root / "master-humanizer-skill"
+    (sk_dir / "genres").mkdir(parents=True)
+    (sk_dir / "SKILL.md").write_text("---\nname: test\n---\nbody\n", encoding="utf-8")
+    (sk_dir / "genres" / "novel.md").write_text("# novel\n", encoding="utf-8")
+    hit = resolve_polish_skill(
+        {"polish": {"skill": "master-humanizer-skill", "genre_doc": "genres/novel.md"}},
+        skills_root=skills_root,
+    )
+    assert hit["found"] is True
+    assert hit["skill_md"].endswith("SKILL.md")
+    assert hit["genre_md"].endswith("genres/novel.md")
+
+    # Disabled / empty skill ref
+    empty = resolve_polish_skill({"polish": {"skill": ""}}, skills_root=skills_root)
+    assert empty["configured"] is False
+    assert empty["found"] is False

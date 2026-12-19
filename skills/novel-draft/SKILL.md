@@ -25,6 +25,6 @@ description: >-
    - Obey Codex hard rules, character speech styles, and `arc_stage`.
    - Show through action, sensory detail, and subtext; avoid clichés and expository emotional summaries.
    - For partial rewrites, keep unaffected paragraphs intact.
-5. Refresh `DASHBOARD.md`, then run `novel-check` (and self-revise if needed). Keep drafting and revisions in the primary AI (never delegate prose writing to a subagent). If `review.enabled` is true in `book.yaml`, run `novel-review` (read-only `novel-reviewer` subagent) and apply valid fixes before moving on:
-   - In **`semi`** mode, stop after the draft passes self-check and subagent review, and present `drafts/chXXX.md` (plus `.novel/reviews/chXXX.md`) for user review before finalizing.
+5. Refresh `DASHBOARD.md`, then run `novel-check` (and self-revise if needed). Keep drafting and revisions in the primary AI (never delegate prose writing to a subagent). If `review.enabled` is true in `book.yaml`, run `novel-review` and apply valid fixes; if `polish.enabled` is true and the external skill is installed, run `novel-polish` and selectively apply its suggestions before moving on:
+   - In **`semi`** mode, stop after the draft finishes these passes, and present `drafts/chXXX.md` (plus `.novel/reviews/chXXX.md` and `.novel/polishes/chXXX.md` if saved) for user review before finalizing.
    - In **`auto`** mode, proceed straight into `novel-finalize` (unless the user explicitly asked for "draft only").

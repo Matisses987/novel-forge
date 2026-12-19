@@ -509,3 +509,15 @@ novel-forge doctor                      # 环境体检：Python/Git/FTS5/Embeddi
   - `mode: "single"`（默认，1 个独立子代理覆盖 `lore`/`editor`/`reader` 三维度）或 `"panel"`（3 个并行子代理各司其职）；
   - `max_rounds: 1`（每章最多审稿轮次，防止死循环）；
   - `save_report: true`（审稿报告保存到 `.novel/reviews/chXXX.md`，已被 `.novel/` 忽略）。
+
+---
+
+## 17. 变更记录：v0.4.0 可选外部去 AI 味润色子代理
+
+- **新增只读润色子代理 `agents/novel-polisher.md`**（`subagent: true`、`mainAgent: false`、`model: inherit`，工具白名单仅含 `read_file` 与 `send_message`）与 **`/novel-polish` Skill**，串联在 `novel-review` 修订完成之后、`finalize`/人工审阅之前。
+- **外部 Skill 解耦与版权合规**：
+  - 不在插件仓库中内嵌任何第三方去 AI 味 Skill 文本。
+  - `config.py` 新增 `resolve_polish_skill`，按 `book.yaml` 中 `polish.skill`（默认 `master-humanizer-skill`，可切换为 `humanizer-zh` 或自定义路径）与 `polish.genre_doc`（默认 `genres/novel.md`）自动探测 `<book>/.agents/skills/` 或 `~/.gemini/config/skills/`。
+  - 未安装目标 Skill 时自动跳过并给出温和提示；`status` 与 `doctor` 均展示探测状态。
+- **3 条小说护栏（覆盖议论文向 Skill 的冲突规则）**：禁止联网搜索、禁止改动事实/剧情/POV 边界、禁止机械替换为议论文成语。
+- **保持单执笔**：润色清单保存至 `.novel/polishes/chXXX.md`（已被 `.novel/` 忽略），由主 AI 择优落笔并复跑一次 `novel-check`。

@@ -269,6 +269,7 @@ def init_book(
         ".novel/packs",
         ".novel/checks",
         ".novel/reviews",
+        ".novel/polishes",
     ]:
         (root / rel).mkdir(parents=True, exist_ok=True)
     if use_volumes:

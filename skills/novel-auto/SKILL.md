@@ -11,7 +11,7 @@ description: >-
 
 # Novel Auto (Full-Auto & Semi-Auto Orchestrator)
 
-You are the showrunner and **sole prose writer**. In **both** modes, make decisive, cohesive creative decisions on outline, Codex, beats, pacing, drafting, and self-revision yourself (never delegate drafting chapters to subagents so voice stays consistent), and **never** pause to ask whether an outline, beat sheet, or Codex update looks okay. Delegate only **read-only chapter review** to the `novel-reviewer` subagent (when `review.enabled` is true).
+You are the showrunner and **sole prose writer**. In **both** modes, make decisive, cohesive creative decisions on outline, Codex, beats, pacing, drafting, and self-revision yourself (never delegate drafting chapters to subagents so voice stays consistent), and **never** pause to ask whether an outline, beat sheet, or Codex update looks okay. Delegate only **read-only chapter review** (`novel-reviewer`, when `review.enabled` is true) and **read-only prose polishing suggestions** (`novel-polisher`, when `polish.enabled` is true and the configured external skill is installed).
 
 Use the sibling CLI [bin/novel-forge](../../bin/novel-forge) (always quote paths with spaces).
 
@@ -71,11 +71,13 @@ Starting at `next_chapter` (or the user's requested chapter/range):
    - Fix any `error` (e.g., empty draft) or serious `warn` (far outside word range, dense clichés, repeated phrases, consecutive openers) directly in `drafts/chXXX.md` and re-run `check`, up to `workflow.max_self_revisions` passes. Do not stall on minor warnings or low-confidence `info` hints.
 4. **Subagent review (`novel-reviewer`, read-only)**:
    - If `review.enabled` is true (default), follow `novel-review`: invoke `novel-reviewer` via `invoke_subagent` (`single` = 1 reviewer, `panel` = 3 parallel reviewers for `lore`/`editor`/`reader`), save the report to `.novel/reviews/chXXX.md`, then have the **primary AI** apply valid `blocking` and worthwhile `major` fixes to `drafts/chXXX.md` (and re-run `check` if edited), up to `review.max_rounds` round(s).
-5. **Branch by mode**:
+5. **Subagent prose polish (`novel-polisher`, read-only)**:
+   - If `polish.enabled` is true and `polish.skill_resolved.found` is true, follow `novel-polish`: invoke `novel-polisher` via `invoke_subagent` with the configured external skill paths (`skill_md`, optional `genre_md`), save the suggestion sheet to `.novel/polishes/chXXX.md`, then have the **primary AI** selectively apply the best `High`/`Medium` edits to `drafts/chXXX.md` (and re-run `check` if edited). If the configured skill is not installed, skip gracefully with a brief note.
+6. **Branch by mode**:
    - **If `mode == semi`**:
      - Do **not** finalize into `chapters/` yet.
      - Refresh `DASHBOARD.md` (`novel-forge dashboard --book "<book_dir>"`).
-     - Present a concise review card (chapter title, word count, `pacing`, 2–3 sentence synopsis, key plot/pacing notes, a 1–2 line summary of what `novel-reviewer` caught and you fixed, and any remaining `warn` items), link `drafts/chXXX.md`, `.novel/reviews/chXXX.md` (if saved), and `DASHBOARD.md`, and ask the user whether to revise anything or approve to finalize and continue to the next chapter. **Stop here.**
+     - Present a concise review card (chapter title, word count, `pacing`, 2–3 sentence synopsis, key plot/pacing notes, a 1–2 line summary of what `novel-reviewer` caught and `novel-polisher` refined, and any remaining `warn` items), link `drafts/chXXX.md`, `.novel/reviews/chXXX.md` (if saved), `.novel/polishes/chXXX.md` (if saved), and `DASHBOARD.md`, and ask the user whether to revise anything or approve to finalize and continue to the next chapter. **Stop here.**
    - **If `mode == auto`**:
      - Write `summaries/chXXX.md` (frontmatter: `chapter`, `volume`, `title`, `povs`, `timelines`, `pacing`; body: key events, ending state, unresolved threads, arc shifts).
      - If `workflow.auto_update_codex` is true, directly add Codex cards for new recurring characters/locations/rules, update `arc_stage` / `updated_chapter`, and append rows to `codex/timeline.md`.

@@ -30,6 +30,12 @@ DEFAULT_BOOK_CONFIG: dict[str, Any] = {
         "max_rounds": 1,
         "save_report": True,
     },
+    "polish": {
+        "enabled": True,
+        "skill": "master-humanizer-skill",  # 可改为 humanizer-zh 或自定义 skill 目录名/路径
+        "genre_doc": "genres/novel.md",     # 若该 skill 目录下存在则一并加载
+        "save_report": True,
+    },
     "chapter_defaults": {
         "min_words": 2500,
         "max_words": 5000,
@@ -201,3 +207,61 @@ def resolve_embedding_config(
 def has_inline_api_key(raw_book_cfg: dict[str, Any]) -> bool:
     emb = raw_book_cfg.get("embedding")
     return isinstance(emb, dict) and bool(str(emb.get("api_key") or "").strip())
+
+
+def resolve_polish_skill(
+    book_cfg: dict[str, Any],
+    *,
+    skills_root: Path | None = None,
+    book_root: Path | None = None,
+) -> dict[str, Any]:
+    """Locate the optional external de-AI-ification skill without bundling third-party text."""
+    pol = book_cfg.get("polish") or {}
+    skill_ref = str(pol.get("skill") or "").strip()
+    genre_doc = str(pol.get("genre_doc") or "").strip()
+    if not skill_ref:
+        return {
+            "configured": False,
+            "skill": "",
+            "found": False,
+            "skill_dir": None,
+            "skill_md": None,
+            "genre_md": None,
+        }
+
+    candidates: list[Path] = []
+    if skill_ref.startswith(("~", "/", "\\")) or (len(skill_ref) >= 2 and skill_ref[1] == ":"):
+        p = Path(skill_ref).expanduser()
+        candidates.append(p.parent if p.name == "SKILL.md" else p)
+    else:
+        if book_root is not None:
+            candidates.append(book_root / ".agents" / "skills" / skill_ref)
+        root = skills_root or (Path.home() / ".gemini" / "config" / "skills")
+        candidates.append(root / skill_ref)
+
+    for cand in candidates:
+        skill_md = cand / "SKILL.md"
+        if skill_md.is_file():
+            resolved_dir = cand.resolve()
+            resolved_genre: str | None = None
+            if genre_doc:
+                g_path = resolved_dir / genre_doc
+                if g_path.is_file():
+                    resolved_genre = str(g_path.resolve())
+            return {
+                "configured": True,
+                "skill": skill_ref,
+                "found": True,
+                "skill_dir": str(resolved_dir),
+                "skill_md": str(skill_md.resolve()),
+                "genre_md": resolved_genre,
+            }
+
+    return {
+        "configured": True,
+        "skill": skill_ref,
+        "found": False,
+        "skill_dir": None,
+        "skill_md": None,
+        "genre_md": None,
+    }
